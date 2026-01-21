@@ -1,0 +1,10 @@
+from app.storage.storage import MemoryStorage
+from sentence_transformers import SentenceTransformer
+
+embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
+storage = MemoryStorage()
+
+def retrieve_relevant_memories(query_text, top_k=5):
+    query_embedding = embedding_model.encode(query_text).tolist()
+    results = storage.retrieve_memory(query_embedding, top_k=top_k)
+    return results

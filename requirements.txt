@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+spacy
+sentence-transformers
+keybert
+transformers
+torch
+sqlalchemy
+psycopg2-binary
+chromadb

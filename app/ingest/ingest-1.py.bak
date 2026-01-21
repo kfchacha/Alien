@@ -1,0 +1,54 @@
+import uuid
+from datetime import datetime
+from collections import deque
+from app.models.memory_models import MemoryItem
+
+from sentence_transformers import SentenceTransformer
+from keybert import KeyBERT
+from transformers import pipeline
+
+# Initialize models globally to avoid reloading
+embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
+tag_model = KeyBERT()
+emotion_model = pipeline("text-classification", model="j-hartmann/emotion-english-distilroberta-base", return_all_scores=True)
+
+class MemoryIngestor:
+    def __init__(self, buffer_size=50):
+        self.short_term_buffer = deque(maxlen=buffer_size)
+
+    def process_input(self, text: str, source="conversation", type_="short-term"):
+        memory_id = str(uuid.uuid4())
+
+        # --- Generate embedding ---
+        embedding = embedding_model.encode(text).tolist()
+
+        # --- Extract tags ---
+        tags = [kw[0] for kw in tag_model.extract_keywords(text, top_n=5)]
+
+        # --- Emotion scoring ---
+        emotion_scores = emotion_model(text)[0]
+        emotional_weight = max([score['score'] for score in emotion_scores])
+
+        # --- Importance scoring ---
+        # Simple formula: recency + frequency + emotional_weight
+        recency_score = 1.0  # newest memory
+        frequency_score = 1.0  # placeholder, can be computed by counting similar tags
+        novelty_score = 1.0   # placeholder, first-time event
+        importance_score = 0.4*recency_score + 0.3*frequency_score + 0.2*novelty_score + 0.1*emotional_weight
+
+        memory = MemoryItem(
+            id=memory_id,
+            type=type_,
+            content=text,
+            embedding=embedding,
+            timestamp=datetime.utcnow(),
+            source=source,
+            tags=tags,
+            emotional_weight=emotional_weight,
+            importance_score=importance_score
+        )
+
+        # Store in short-term buffer
+        self.short_term_buffer.append(memory)
+
+        return memory
