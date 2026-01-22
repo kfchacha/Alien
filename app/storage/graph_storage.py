@@ -21,30 +21,51 @@ class MemoryGraphStorage:
     def _is_remote(self, host: str) -> bool:
         return host not in ["localhost", "127.0.0.1"]
 
-    
+
 # app/storage/graph_storage.py
 
+    
+
     def store_memory(self, memory: MemoryItem):
-        # Prepare Chroma-safe metadata
-        metadata = memory.dict()
-        metadata.pop("embedding", None)  # remove embedding (vector)
+        """
+        Adds memory if it doesn't already exist (semantic deduplication).
+        """
+        # Step 1 — Search for near-identical memories (within cosine distance threshold)
+        existing = self.collection.query(
+            query_embeddings=[memory.embedding],
+            n_results=3  # check top 3 most similar
+        )
 
-        # Convert datetime → ISO string
-        if isinstance(metadata.get("timestamp"), (str, bytes)) is False:
-            metadata["timestamp"] = memory.timestamp.isoformat()
+        duplicates = []
+        if existing and existing.get("documents"):
+            for doc, dist in zip(existing["documents"][0], existing["distances"][0]):
+                if dist < 0.05:  # almost identical
+                    duplicates.append(doc)
 
-        # Ensure lists are stringified (Chroma wants primitive types only)
-        for key, value in metadata.items():
-            if isinstance(value, (list, dict)):
-                metadata[key] = str(value)
+        if duplicates:
+            print(f"[Duplicate Skipped] '{memory.content}' — similar to existing memory.")
+            return  # Skip adding duplicate
 
-        # Add to Chroma
+        # Step 2 — Safe metadata serialization
+        metadata = {
+            "type": memory.type,
+            "source": memory.source,
+            "tags": ", ".join(memory.tags),
+            "emotion_label": memory.emotion_label,
+            "emotional_weight": float(memory.emotional_weight),
+            "importance_score": float(memory.importance_score),
+            "timestamp": memory.timestamp.isoformat(),
+        }
+
+        # Step 3 — Add new memory
         self.collection.add(
             ids=[memory.id],
-            documents=[memory.content],
             metadatas=[metadata],
             embeddings=[memory.embedding],
+            documents=[memory.content],
         )
+
+        print(f"[Stored] {memory.content} | Emotion: {memory.emotion_label} ({memory.emotional_weight:.2f}) | Importance: {memory.importance_score:.2f}")
 
 
 

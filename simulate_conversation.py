@@ -10,15 +10,15 @@ def simulate_conversation():
     print("=== Starting Conversation Simulation ===\n")
 
     user_inputs = [
-        "I really enjoyed the jazz concert yesterday evening.",
-        "I like rainy day walks in the park.",
-        "I want to check the new jazz cafe downtown this weekend.",
-        "I had a stressful meeting at work today.",
-        "I like football so much",
-        "I prefer a concert on weekends",
-        "I enjoyed playing paddle with sarah too",
-        "I almost got hospitalized from Malaria last weekend",
-        "I should start going for marathons"
+        "On monday I went to work and got to meet my supervisor.",
+        "found this mix by dj sarah on youtube and it was really awesome",
+        "So I met precious finnaly, shes really beautiful. I have a crush on her",
+        "Maybe I could go for a hike on Valentines day ",
+        "I'm learning how to code LLMs to be good in class too",
+        "I might need new shoes to look cooler",
+        "I hope to one day travel to europe to see france",
+        "I think I'll go to church on sunday",
+        "Or maybe my mum will cook something delicious"
     ]
 
     for text in user_inputs:
@@ -28,7 +28,7 @@ def simulate_conversation():
 
     print("\n=== Stored Memories Complete ===\n")
 
-    query_text = "What activities do I enjoy on weekends?"
+    query_text = "I want to take a girl on a date, what should we do?"
     print(f"[Query] {query_text}\n")
 
     context = retriever.generate_cognitive_context(query_text, top_k=5)
