@@ -1,0 +1,10 @@
+pydantic>=2.12
+numpy>=1.26
+transformers>=4.40
+sentence-transformers>=2.2.2
+torch>=2.1
+keybert>=0.8.0
+faiss-cpu>=1.7.4  # optional, for fast vector search locally
+chromadb>=0.4.1  # only if you want to keep using ChromaDB
+uvicorn>=0.23.0  # optional, if using FastAPI later
+fastapi>=0.111.1 # optional, for future API integration

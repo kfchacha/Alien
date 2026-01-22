@@ -1,0 +1,36 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: aurion_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aurion
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: memory_graph
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  chroma:
+    image: ghcr.io/chroma-core/chroma:latest
+    container_name: aurion_chroma
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      CHROMA_DB_IMPL: duckdb+parquet
+      CHROMA_SERVER_HOST: 0.0.0.0
+      CHROMA_SERVER_HTTP_PORT: 8000
+      CHROMA_TELEMETRY: "false"
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma_data:/data
+      - ./data/chroma:/data/chroma  # Local persistence for your v2 module
+
+volumes:
+  postgres_data:
+  chroma_data:
