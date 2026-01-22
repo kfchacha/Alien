@@ -1,17 +1,17 @@
-# app/models/memory.py
-from pydantic import BaseModel
-from typing import List, Optional
+from dataclasses import dataclass, field
 from datetime import datetime
+from typing import List
 
-class MemoryItem(BaseModel):
+@dataclass
+class MemoryItem:
     id: str
-    type: str  # short-term / long-term
     content: str
-    embedding: list
+    embedding: List[float]
     timestamp: datetime
     source: str
     tags: List[str]
     emotional_weight: float
     importance_score: float
     emotion_label: str
-    related_memory_ids: Optional[List[str]] = []  # Graph edges
+    related_memory_ids: List[str] = field(default_factory=list)
+

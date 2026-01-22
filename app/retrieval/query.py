@@ -1,42 +1,60 @@
-# app/retrieval/query.py
 from app.storage.graph_storage import MemoryGraphStorage
-from app.ingest.ingest import SentenceTransformer
+from sentence_transformers import SentenceTransformer
+from typing import List
 
 class MemoryRetriever:
     def __init__(self):
         self.storage = MemoryGraphStorage()
         self.embedding_model = SentenceTransformer('all-MiniLM-L6-v2')
+        self.stm_buffer = []  # in-memory STM for current conversation
 
-    def retrieve_relevant_memories(self, query_text, top_k=5):
-        query_embedding = self.embedding_model.encode(query_text).tolist()
-        results = self.storage.retrieve_memory(query_embedding, top_k=top_k*2)
+    def add_to_stm(self, memory_meta):
+        self.stm_buffer.append(memory_meta)
+        # Optional: limit STM size to last N memories
+        if len(self.stm_buffer) > 20:
+            self.stm_buffer.pop(0)
 
-        candidates = []
-        for i, doc in enumerate(results['documents'][0]):
-            meta = results['metadatas'][0][i]
-            sim_score = 1 - float(results['distances'][0][i])
-            importance = float(meta.get("importance_score", 0.5))
-            emotion_weight = float(meta.get("emotional_weight", 0.5))
-            emotion_label = meta.get("emotion_label", "neutral")
+    def generate_cognitive_context(self, query: str, top_k=5):
+        query_emb = self.embedding_model.encode(query).tolist()
+        # Retrieve LTM memories
+        ltm_results = self.storage.retrieve_relevant_memories(query_emb, top_k=top_k)
+        # Retrieve STM memories (filtered by similarity)
+        stm_results = self.filter_stm(query_emb, top_k=top_k)
 
-            if emotion_label.lower() in ["anger", "sadness", "fear", "disgust", "stress"]:
-                emotion_weight *= 0.7
+        # Merge STM + LTM, collapse duplicates by content
+        merged = self.merge_memories(stm_results, ltm_results)
+        return merged
 
-            final_score = 0.6 * sim_score + 0.3 * importance + 0.1 * emotion_weight
-            candidates.append((final_score, doc, meta))
+    def filter_stm(self, query_embedding, top_k=5):
+        from sklearn.metrics.pairwise import cosine_similarity
+        if not self.stm_buffer:
+            return []
+        sims = []
+        for mem in self.stm_buffer:
+            sim = cosine_similarity([query_embedding], [mem['embedding']])[0][0]
+            sims.append((sim, mem))
+        sims.sort(key=lambda x: x[0], reverse=True)
+        return [mem for _, mem in sims[:top_k]]
 
-        candidates.sort(reverse=True, key=lambda x: x[0])
-        top_results = candidates[:top_k]
+    
+    def merge_memories(self, stm: List[dict], ltm: List[dict]):
+        merged = []
+        seen_contents = set()
 
-        documents = [x[1] for x in top_results]
-        metadatas = [x[2] for x in top_results]
+        for mem in stm + ltm:
+            # Try both sources safely
+            content = mem.get('content') or mem.get('documents') or mem.get('id', '')
+            content_lower = content.lower()
 
-        return {"documents": documents, "metadatas": metadatas}
+            if content_lower not in seen_contents:
+                seen_contents.add(content_lower)
+                # Normalize the memory to have a 'content' field for consistency
+                normalized = {
+                    "content": content,
+                    "source": mem.get('source', 'ltm'),
+                    "emotion": mem.get('emotion', mem.get('emotion_label', 'neutral')),
+                    "score": mem.get('score', mem.get('importance_score', 0)),
+                }
+                merged.append(normalized)
 
-    def generate_cognitive_context(self, query_text, top_k=5):
-        results = self.retrieve_relevant_memories(query_text, top_k)
-        context_sentences = [
-            f"{doc} (Emotion: {meta.get('emotion_label', 'neutral')})"
-            for doc, meta in zip(results["documents"], results["metadatas"])
-        ]
-        return context_sentences
+        return merged
